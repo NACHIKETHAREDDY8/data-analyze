@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+streamlit
+pymongo
+pandas
+numpy
+matplotlib
+python-dotenv
+requests
+faker
