@@ -71,6 +71,26 @@ def _profile_collection(db, name: str) -> CollectionProfile:
     return CollectionProfile(name=name, doc_count=doc_count, sampled=sampled, fields=fields)
 
 
+def build_naive_profile(db) -> str:
+    """What a developer sees when they eyeball one document and start writing.
+
+    Field names only — no types, no presence percentages. This is the baseline
+    the real profiler is meant to beat, and it's what NAIVE_PROMPT switches to
+    so the generated code makes the same optimistic assumptions a human would.
+    """
+    lines = []
+    for name in db.list_collection_names()[: config.MAX_COLLECTIONS]:
+        doc = db[name].find_one()
+        if not doc:
+            continue
+        lines.append(f"collection: {name}")
+        lines.append("  a document looks like:")
+        for key, value in doc.items():
+            lines.append(f"    {key}: {value!r}")
+        lines.append("")
+    return "\n".join(lines).strip()
+
+
 def build_schema_profile(db) -> tuple[str, list]:
     """Returns (prompt_text, [CollectionProfile, ...])."""
     names = db.list_collection_names()[: config.MAX_COLLECTIONS]

@@ -1,7 +1,9 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 from backend import config, db as db_module
+from backend.healer import answer_question
 from backend.schema_inspector import build_schema_profile
 
 app = FastAPI(title="Live MongoDB Explorer (starter)")
@@ -46,5 +48,24 @@ def schema():
     }
 
 
-# NOTE: there is deliberately no /ask endpoint here yet.
-# This is where the AI query layer gets built, live, in class.
+class AskRequest(BaseModel):
+    question: str
+
+
+@app.post("/ask")
+def ask(request: AskRequest):
+    """Question -> schema -> generated code -> real execution -> repair -> answer.
+
+    Nothing here is specific to the `orders` collection. The schema is read from
+    whatever database MONGO_DB points at, so pointing it somewhere else is the
+    only change needed to run against a different dataset.
+    """
+    if not config.ANTHROPIC_API_KEY:
+        return {"ok": False, "error": "ANTHROPIC_API_KEY is not set in .env — the AI layer can't run."}
+
+    ok, message = db_module.check_connection()
+    if not ok:
+        return {"ok": False, "error": message}
+
+    outcome = answer_question(request.question, db_module.get_db())
+    return {**outcome, "code": outcome["attempts"][-1]["code"]}

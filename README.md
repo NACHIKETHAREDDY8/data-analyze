@@ -105,16 +105,36 @@ Streamlit will print a local URL (usually `http://localhost:8501`). Open it. You
 
 ---
 
-## 5. What's intentionally missing (and why)
+## 5. What was built on top of the starter
 
-This is a deliberately incomplete slice of a larger system:
+The starter shipped with only `/health` and `/schema`. Both class days are now implemented:
 
-| Missing | Why |
-|---|---|
-| Any AI / LLM integration | Built live in class, Day 1 — that's the point of showing up. |
-| The self-healing repair loop | Built live in class, Day 2 — the actual novel part of this project. |
-| An `ANTHROPIC_API_KEY` field | There's nothing in this codebase that uses one yet, so there's nothing to protect. |
-| A `/ask` API endpoint | Only `/health` and `/schema` exist in `backend/main.py`. Check for yourself — that's not a bug. |
+| Piece | File | What it does |
+|---|---|---|
+| Code generator (Day 1) | `backend/agent.py` | Feeds the inferred schema + your question to Claude, gets back pymongo/pandas code. |
+| Executor (Day 1) | `backend/executor.py` | Runs that code for real. Returns the answer and chart, or the full traceback — never raises. |
+| Self-healing loop (Day 2) | `backend/healer.py` | On a crash, appends the traceback to the same conversation and asks again. Capped at 4 attempts. |
+| `POST /ask` | `backend/main.py` | Ties the three together. Returns every attempt, so the UI can show the recovery. |
+| Second database | `scripts/seed_second_db.py` | An unrelated `library` database, to prove none of this is tied to `sales.orders`. |
+
+Set `ANTHROPIC_API_KEY` in `.env` before using the question box.
+
+### Two switches worth knowing
+
+| Variable | Default | Effect |
+|---|---|---|
+| `MAX_ATTEMPTS` | `4` | How many tries the repair loop gets before giving up. |
+| `NAIVE_PROMPT` | `false` | When `true`, the model is shown one raw document instead of the measured schema profile, and the drift warnings are dropped from the system prompt. Use it to demonstrate what the schema inspector is buying you. |
+
+### Proving it isn't tied to one dataset
+
+```bash
+python -m scripts.seed_second_db     # creates a `library` db: books + loans
+# set MONGO_DB=library in .env, restart the backend, ask questions
+```
+
+Different collections, different field names, different drift (`pages` is `int|str`,
+`due_date` missing on 8% of loans). No code changes.
 
 ## 6. Worth reading before Day 1
 

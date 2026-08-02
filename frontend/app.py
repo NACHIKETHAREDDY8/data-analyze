@@ -1,5 +1,7 @@
+import base64
 import os
 
+import pandas as pd
 import requests
 import streamlit as st
 
@@ -69,11 +71,41 @@ question = st.text_input(
 run = st.button("Run", type="primary", disabled=not health.get("ok"))
 
 if run and question:
-    st.info(
-        "This box doesn't answer anything yet — the connection works and the schema "
-        "above is real, but there's no AI wired in. That's what we build together in "
-        "today's session."
-    )
+    with st.spinner("Writing code against the live schema, then running it…"):
+        try:
+            answer = requests.post(f"{API_URL}/ask", json={"question": question}, timeout=180).json()
+        except Exception as exc:  # noqa: BLE001
+            answer = {"ok": False, "error": f"backend unreachable: {exc}"}
+
+    attempts = answer.get("attempts", [])
+
+    if len(attempts) > 1:
+        st.warning(
+            f"The first attempt crashed. The system read its own traceback and rewrote the "
+            f"code — it took {len(attempts)} attempts to get an answer."
+        )
+
+    for attempt in attempts:
+        icon = "✅" if attempt["ok"] else "❌"
+        label = f"{icon} Attempt {attempt['n']} of {len(attempts)}"
+        with st.expander(label, expanded=not attempt["ok"]):
+            st.code(attempt["code"], language="python")
+            if attempt["error"]:
+                st.caption("This is what went back to the model:")
+                st.code(attempt["error"], language="text")
+
+    if answer.get("ok"):
+        result = answer["result"]
+        if result["kind"] == "table":
+            st.dataframe(pd.DataFrame(result["rows"], columns=result["columns"]))
+        else:
+            st.metric(label="Answer", value=result["value"])
+
+        if answer.get("chart"):
+            st.image(base64.b64decode(answer["chart"]))
+    else:
+        st.error("The repair loop ran out of attempts without producing an answer.")
+        st.code(answer.get("error", "unknown error"), language="text")
 elif not question:
     if schema.get("ok") and schema.get("collections"):
         names = ", ".join(f"`{c['name']}`" for c in schema["collections"])
