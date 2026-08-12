@@ -1,9 +1,10 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from backend import config, db as db_module
 from backend.healer import answer_question
+from backend.rate_limit import ask_rate_limit
 from backend.schema_inspector import build_schema_profile
 
 app = FastAPI(title="Live MongoDB Explorer (starter)")
@@ -52,7 +53,7 @@ class AskRequest(BaseModel):
     question: str
 
 
-@app.post("/ask")
+@app.post("/ask", dependencies=[Depends(ask_rate_limit)])
 def ask(request: AskRequest):
     """Question -> schema -> generated code -> real execution -> repair -> answer.
 

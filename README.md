@@ -115,16 +115,25 @@ The starter shipped with only `/health` and `/schema`. Both class days are now i
 | Executor (Day 1) | `backend/executor.py` | Runs that code for real. Returns the answer and chart, or the full traceback — never raises. |
 | Self-healing loop (Day 2) | `backend/healer.py` | On a crash, appends the traceback to the same conversation and asks again. Capped at 4 attempts. |
 | `POST /ask` | `backend/main.py` | Ties the three together. Returns every attempt, so the UI can show the recovery. |
+| Rate limiter | `backend/rate_limit.py` | Caps `POST /ask`. One question can cost up to `MAX_ATTEMPTS` Claude calls, so the endpoint gets a per-caller and a global ceiling. |
 | Second database | `scripts/seed_second_db.py` | An unrelated `library` database, to prove none of this is tied to `sales.orders`. |
 
 Set `ANTHROPIC_API_KEY` in `.env` before using the question box.
 
-### Two switches worth knowing
+### Settings worth knowing
 
 | Variable | Default | Effect |
 |---|---|---|
 | `MAX_ATTEMPTS` | `4` | How many tries the repair loop gets before giving up. |
 | `NAIVE_PROMPT` | `false` | When `true`, the model is shown one raw document instead of the measured schema profile, and the drift warnings are dropped from the system prompt. Use it to demonstrate what the schema inspector is buying you. |
+| `RATE_LIMIT_ASK_PER_MINUTE` | `6` | Questions one caller (by IP) may ask per minute. `0` disables. |
+| `RATE_LIMIT_ASK_GLOBAL_PER_MINUTE` | `30` | Questions all callers together may ask per minute. `0` disables. |
+| `RATE_LIMIT_TRUST_FORWARDED` | `false` | Read the caller's IP from `X-Forwarded-For`. Only turn on behind a proxy you control — clients can forge the header and hand themselves a fresh bucket per request. |
+
+Over the limit, `/ask` returns **429** with a `Retry-After` header, and the UI shows how
+long to wait. The counters live in process memory, so they're per uvicorn worker; running
+multiple workers would need a shared store like Redis.
+See [docs/rate-limiting.md](docs/rate-limiting.md) for the full design and its trade-offs.
 
 ### Proving it isn't tied to one dataset
 

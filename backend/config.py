@@ -18,3 +18,12 @@ NAIVE_PROMPT = os.environ.get("NAIVE_PROMPT", "false").lower() in ("1", "true", 
 
 MAX_COLLECTIONS = 8
 SAMPLE_SIZE = 200
+
+# /ask can cost MAX_ATTEMPTS model calls per question, so it gets a ceiling:
+# per caller, and across all callers. Set either to 0 to disable that half.
+RATE_LIMIT_ASK_PER_MINUTE = int(os.environ.get("RATE_LIMIT_ASK_PER_MINUTE", "6"))
+RATE_LIMIT_ASK_GLOBAL_PER_MINUTE = int(os.environ.get("RATE_LIMIT_ASK_GLOBAL_PER_MINUTE", "30"))
+
+# Only enable behind a proxy you control — clients can forge X-Forwarded-For and
+# hand themselves a fresh rate-limit bucket on every request.
+RATE_LIMIT_TRUST_FORWARDED = os.environ.get("RATE_LIMIT_TRUST_FORWARDED", "false").lower() in ("1", "true", "yes")

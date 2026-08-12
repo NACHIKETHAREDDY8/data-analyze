@@ -73,9 +73,17 @@ run = st.button("Run", type="primary", disabled=not health.get("ok"))
 if run and question:
     with st.spinner("Writing code against the live schema, then running it…"):
         try:
-            answer = requests.post(f"{API_URL}/ask", json={"question": question}, timeout=180).json()
+            response = requests.post(f"{API_URL}/ask", json={"question": question}, timeout=180)
+            if response.status_code == 429:
+                answer = {"ok": False, "rate_limited": True, "error": response.json()["detail"]}
+            else:
+                answer = response.json()
         except Exception as exc:  # noqa: BLE001
             answer = {"ok": False, "error": f"backend unreachable: {exc}"}
+
+    if answer.get("rate_limited"):
+        st.warning(answer["error"])
+        st.stop()
 
     attempts = answer.get("attempts", [])
 
